@@ -6,6 +6,7 @@
     Telegram:     .env da TELEGRAM_BOT_TOKEN bo'lsa, bot avtomatik ishga tushadi
 """
 import asyncio
+import httpx
 import html
 import logging
 import re
@@ -479,6 +480,52 @@ async def creative_latest(request: Request):
     return {'id': latest.parent.name if latest else None}
 
 
+@app.get('/api/creative-history')
+async def creative_history(request: Request):
+    if not is_authed(request.cookies):
+        return JSONResponse({}, status_code=401)
+    from ali import creative_video
+    return {'items': creative_video.history()}
+
+
+@app.get('/api/youtube/status')
+async def youtube_status(request: Request):
+    if not is_authed(request.cookies):
+        return JSONResponse({}, status_code=401)
+    from ali import youtube_account
+    return youtube_account.status()
+
+
+@app.post('/api/youtube/{action}')
+async def youtube_action(action: str, request: Request):
+    if not is_authed(request.cookies):
+        return JSONResponse({}, status_code=401)
+    if foreign_origin(request):
+        return JSONResponse({}, status_code=403)
+    from ali import youtube_account
+    try:
+        if action == 'connect':
+            return youtube_account.begin()
+        if action == 'configure':
+            body = await json_object(request)
+            return youtube_account.configure(body)
+        return JSONResponse({}, status_code=404)
+    except ValueError as error:
+        return JSONResponse({'error':str(error)}, status_code=400)
+
+
+@app.get('/api/youtube/callback')
+async def youtube_callback(request: Request):
+    if not is_authed(request.cookies):
+        return JSONResponse({'error':'Avval localhost:8000 orqali Ali tizimiga kiring'}, status_code=401)
+    from ali import youtube_account
+    try:
+        await asyncio.to_thread(youtube_account.finish, request.query_params.get('state', ''), request.query_params.get('code', ''))
+        return RedirectResponse('/#video')
+    except (ValueError, httpx.HTTPError) as error:
+        return JSONResponse({'error':str(error) if isinstance(error, ValueError) else 'Google bilan ulanish bajarilmadi'}, status_code=400)
+
+
 @app.get('/api/creative-video/{job_id}/scene/{index}')
 async def creative_scene(job_id: str, index: int, request: Request):
     if not is_authed(request.cookies):
@@ -501,6 +548,9 @@ async def creative_action(job_id: str, action: str, request: Request):
     try:
         if action == 'telegram':
             return {'message': await creative_video.send_telegram(job_id)}
+        if action == 'youtube':
+            from ali import youtube_account
+            return await asyncio.to_thread(youtube_account.upload, job_id)
         if action == 'aistudio':
             from ali import studio_audio
             return studio_audio.use_aistudio(job_id)
@@ -508,6 +558,8 @@ async def creative_action(job_id: str, action: str, request: Request):
         if action == 'render':
             creative_video.start_render(job_id, body.get('voices', {}))
             return {'message': 'Video yig‘ish boshlandi'}
+        if action == 'continue':
+            return {'id': creative_video.continue_episode(job_id, str(body.get('direction', '')))}
         if action == 'preview':
             if job.get('status') != 'ready':
                 raise ValueError('Avval sahnalar tayyor bo‘lishini kuting')

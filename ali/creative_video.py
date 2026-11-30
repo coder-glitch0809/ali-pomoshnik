@@ -4,6 +4,7 @@ import copy
 import re
 import threading
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import config
@@ -12,7 +13,10 @@ _lock = threading.Lock()
 _jobs: dict[str, dict] = {}
 
 
-def create(idea: str, style: str, fmt: str, *, review: bool = False) -> str:
+def create(idea: str, style: str, fmt: str, *, review: bool = False, parent_id: str | None = None) -> str:
+    parent = get(parent_id) if parent_id else None
+    if parent_id and (not parent or not parent.get('story')):
+        raise ValueError('Davom ettirish uchun oldingi qism ssenariysi kerak')
     if not idea.strip():
         raise ValueError("Avval video g‘oyasini yozing")
     if fmt not in ("9:16", "16:9", "1:1"):
@@ -29,10 +33,44 @@ def create(idea: str, style: str, fmt: str, *, review: bool = False) -> str:
     job_id = uuid.uuid4().hex
     with _lock:
         _jobs[job_id] = {"id": job_id, "status": "queued", "message": "Navbatda…", "story": None, "video": None,
-                         "review": review, "format": fmt, "idea": idea[:1200], "progress": 0, "scene_images": []}
+                         "review": review, "format": fmt, "idea": idea[:1200], "progress": 0, "scene_images": [],
+                         "created_at": datetime.now(timezone.utc).isoformat(), "parent_id": parent_id,
+                         "series_id": (parent.get('series_id') or parent_id) if parent else job_id,
+                         "episode": episode_number(parent) + 1 if parent else 1}
+    _update(job_id)
     thread = threading.Thread(target=_run, args=(job_id, idea[:1200], style[:40], fmt, use_openai), daemon=True)
     thread.start()
     return job_id
+
+
+def episode_number(job):
+    match = re.search(r'(\d+)\s*[-–]?\s*qism', (job.get('story') or {}).get('title', ''), re.I)
+    return max(int(job.get('episode') or 1), int(match[1]) if match else 1)
+
+
+def history():
+    items = []
+    for path in (config.data_dir / 'creative_videos').glob('*/job.json'):
+        if not re.fullmatch(r'[0-9a-f]{32}', path.parent.name) or path.is_symlink():
+            continue
+        job = get(path.parent.name)
+        if not job:
+            continue
+        items.append({'id': path.parent.name, 'title': (job.get('story') or {}).get('title') or job.get('idea', 'Video'),
+                      'status': job.get('status'), 'progress': job.get('progress', 0),
+                      'created_at': job.get('created_at') or datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
+                      'character': job.get('character'), 'video': job.get('video'),
+                      'parent_id': job.get('parent_id'), 'episode': episode_number(job)})
+    return sorted(items, key=lambda x: x['created_at'], reverse=True)
+
+
+def continue_episode(job_id, direction=''):
+    previous = get(job_id)
+    if not previous or not previous.get('story') or previous.get('status') not in ('ready', 'done', 'error'):
+        raise ValueError('Avval oldingi qism ssenariysi tayyor bo‘lsin')
+    return create(direction.strip()[:1200] or 'Oldingi voqealar tugagan joydan yangi qismni davom ettir.',
+                  previous['story'].get('style', '2D serial'), previous.get('format', '9:16'),
+                  review=True, parent_id=job_id)
 
 
 def get(job_id: str) -> dict | None:
@@ -85,6 +123,13 @@ def _run(job_id: str, idea: str, style: str, fmt: str, use_openai: bool) -> None
                   "FAQAT JSON: {\"title\":\"...\",\"hook\":\"...\",\"character\":\"...\",\"scenes\":[{\"voice\":\"...\","
                   "\"speaker\":\"Hikoyachi\",\"emotion\":\"neutral\",\"big\":\"...\",\"image\":\"...\",\"layout\":\"full\"}],\"caption\":\"...\","
                   "\"hashtags\":\"\",\"mood\":\"cinematic\"}\nG‘oya: " + idea[:1200])
+        current = get(job_id) or {}
+        parent = get(current['parent_id']) if current.get('parent_id') else None
+        if parent:
+            prompt += ('\nSERIAL DAVOMI: bu ' + str(current['episode']) + '-qism. Sarlavhada qism raqamini yoz. '
+                       'Oldingi voqealarni takrorlama; oxiridan davom et. Qahramonlar ismi, tashqi ko‘rinishi '
+                       'va xarakterini saqla. Oldingi qism (kontekst):\n' +
+                       json.dumps(parent['story'], ensure_ascii=False)[:16000])
         if use_openai:
             story = service._ask_json(prompt, [], 240)
         else:

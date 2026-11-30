@@ -47,3 +47,13 @@ test('rendering job displays real stage progress and keeps new creation disabled
   assert.match(ui.html(),/aria-valuenow="80"/);
   assert.equal(ui.nodes.get('creativePlan').disabled,true);
 });
+
+test('continuation is explicit and preserves user direction',async()=>{
+  const ui=await mount({id,status:'done',video:'clip.mp4',story:{title:'6-qism',scenes:[]}});
+  assert.match(ui.html(),/Keyingi qismni yaratish/);
+  assert.match(ui.html(),/YouTube’ga yuklash · private/);
+  ui.nodes.get('creativeDirection').value='Yangi mijoz';
+  await ui.nodes.get('creativeContinue').onclick();
+  const request=ui.requests.find(r=>r.url.endsWith('/continue'));
+  assert.deepEqual(JSON.parse(request.options.body),{direction:'Yangi mijoz'});
+});
