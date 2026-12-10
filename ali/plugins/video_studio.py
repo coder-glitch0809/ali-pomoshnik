@@ -174,8 +174,7 @@ def _tts(text: str, *, voice_id=None, emotion="neutral") -> bytes:
             if voice_id is None:
                 out["data"] = asyncio.run(tts.synthesize(text))
             else:
-                from .. import studio_voice
-                out["data"] = asyncio.run(studio_voice.speak(text, voice_id, emotion))
+                raise ValueError("Tanlangan personaj ovozi ushbu generatorda qo‘llab-quvvatlanmaydi")
         except Exception as e:
             out["error"] = e
     th = threading.Thread(target=run, daemon=True)

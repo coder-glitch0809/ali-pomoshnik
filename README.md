@@ -68,10 +68,6 @@ Administrator huquqi kerak bo'lsa — `start-full.bat` ni "Run as administrator"
 2. `.env` ga yozing: `TELEGRAM_BOT_TOKEN=...`
 3. Serverni qayta ishga tushiring, botga `/login PAROL` yozing (parol xabari avtomatik o'chiriladi)
 
-Ssenariy asosida video uchun alohida BotFather botini yarating, yangi tokenni `MULTIK_BOT_TOKEN` ga saqlang,
-`TELEGRAM_OWNER_ID` ni belgilang va multik botini Ali jamoasi guruhiga qo'shing. Unga `/video G‘oya yoki ssenariy`
-yuborilsa, ChatGPT Plus orqali personaj/sahna rasmlarini yaratib, MP4'ni Ali jamoasiga joylaydi.
-
 Buyruqlar: `/new` yangi suhbat · `/chuqur` · `/super` · `/ovozli` ovozli javob · `/holat` ·
 `/ovoz` `/ovoz_tayyor` `/ovoz_standart` — shaxsiy ovoz.
 
@@ -122,10 +118,6 @@ So'rash misollari: *"Instagramimni tahlil qil va keyingi haftaga 5 ta reels g'oy
 *"@raqobatchi akkauntini o'rgan, ular nimasi bilan yutyapti?"*
 
 ## Video montaj
-
-### Multik bot
-
-`MULTIK_BOT_TOKEN` qiymatini `.env` fayliga kiriting va yangi multik botni Ali jamoasi Telegram guruhiga qo‘shing. Botga `/start` yuboring, so‘ng shaxsiy chatda ssenariy yoki g‘oyani yuboring. Ali mazmunga qarab uslub tavsiya qiladi; 2D serial, 3D, anime, fantaziya, kino-ertak, ertak kitobi yoki plastilindan tanlang. Tanlovdan keyin ChatGPT akkaunti personaj va sahna rasmlarini yaratadi, diktor ovozi, subtitr va CTA bilan vertikal MP4 tayyorlaydi hamda jamoa guruhiga yuboradi. Bot faqat `TELEGRAM_OWNER_ID` yoki `TELEGRAM_ALLOWED_USERS` dagi foydalanuvchilarga javob beradi. ChatGPT akkaunti Ali dasturidagi Ruxsatlar bo‘limida ulangan bo‘lishi kerak.
 
 Telegram kanaliga yuborilgan video mahalliy FFmpeg vositalari bilan montaj qilinib, natija kanalga va egasiga
 yuboriladi. Reja uchun ulangan AI ilovasi ixtiyoriy; AI ilovasi javob bermasa yoki limiti tugasa, montaj mahalliy
